@@ -43,6 +43,34 @@ class _MockAsyncClient(AsyncFFAIClientBase):
         return cloned
 
 
+class _SharedCounterMockClient(AsyncFFAIClientBase):
+    model = "test"
+    system_instructions = ""
+
+    def __init__(self, responses: list[str]) -> None:
+        self._responses = responses
+        self._counter = [0]
+
+    async def generate_response(self, prompt: str, **kwargs):
+        idx = self._counter[0]
+        self._counter[0] += 1
+        return self._responses[idx]
+
+    async def clone(self):
+        clone = _SharedCounterMockClient(self._responses)
+        clone._counter = self._counter
+        return clone
+
+    def clear_conversation(self) -> None:
+        pass
+
+    def get_conversation_history(self) -> list[str]:
+        return []
+
+    def set_conversation_history(self, history: list[str]) -> None:
+        pass
+
+
 def _make_executor(responses: list[str] | None = None):
     client = _MockAsyncClient(responses)
 
@@ -881,3 +909,66 @@ class TestAsyncClientBasePassthrough:
         client = DelegatingAsyncClient()
         assert asyncio.run(client.generate_response("test")) is None
         assert asyncio.run(client.clone()) is None
+
+
+class TestTemplateDerivedDag:
+    def test_template_only_chain_executes_in_order(self):
+        from ffai.FFAI import FFAI
+
+        client = _SharedCounterMockClient(["topic text", "outline text", "article text"])
+        ffai = FFAI(client)
+
+        prompts = [
+            {"prompt_name": "topic", "prompt": "Suggest a topic"},
+            {"prompt_name": "outline", "prompt": "Outline about {{topic.response}}"},
+            {"prompt_name": "article", "prompt": "Article from {{outline.response}}"},
+        ]
+
+        result = asyncio.run(ffai.workflow.execute_graph(prompts))
+        assert result.success_count == 3
+        assert "topic text" in result.results["outline"].resolved_prompt
+        assert "outline text" in result.results["article"].resolved_prompt
+
+    def test_failed_template_dep_skips_downstream(self):
+        async def run_prompt(**kwargs):
+            name = kwargs.get("prompt_name", "")
+            if name == "bad":
+                raise ValueError("API error")
+            return ResponseResult(response="ok", model="test", status="success")
+
+        prompts = [
+            {"sequence": 0, "prompt_name": "bad", "prompt": "will fail"},
+            {"sequence": 1, "prompt_name": "downstream", "prompt": "Depends on {{bad.response}}"},
+        ]
+
+        executor = AsyncGraphExecutor(executor_fn=run_prompt)
+        result = asyncio.run(executor.execute(prompts))
+        assert result.results["bad"].status == "failed"
+        assert result.results["downstream"].status == "skipped"
+        assert "bad" in (result.results["downstream"].condition_trace or "")
+
+    def test_template_only_diamond_executes(self):
+        from ffai.core.graph_execution_helpers import resolve_graph_prompt
+
+        resolved_prompts: dict[str, str] = {}
+
+        async def run_prompt(**kwargs):
+            name = kwargs.get("prompt_name", "")
+            resolved_prompts[name] = kwargs.get("prompt", "")
+            return ResponseResult(response=f"resp-{name}", model="test", status="success")
+
+        prompts = [
+            {"sequence": 0, "prompt_name": "root", "prompt": "start"},
+            {"sequence": 1, "prompt_name": "left", "prompt": "left of {{root.response}}"},
+            {"sequence": 2, "prompt_name": "right", "prompt": "right of {{root.response}}"},
+            {"sequence": 3, "prompt_name": "merge", "prompt": "merge {{left.response}} and {{right.response}}"},
+        ]
+
+        executor = AsyncGraphExecutor(
+            executor_fn=run_prompt,
+            prompt_resolver=resolve_graph_prompt,
+        )
+        result = asyncio.run(executor.execute(prompts))
+        assert result.success_count == 4
+        assert "resp-left" in resolved_prompts["merge"]
+        assert "resp-right" in resolved_prompts["merge"]

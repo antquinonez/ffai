@@ -166,6 +166,30 @@ class TestValidateGraph:
         ])
         assert len(warnings) == 0
 
+    def test_unknown_template_ref_warns(self, ffai):
+        graph, warnings = ffai.workflow.validate_graph([
+            {"prompt_name": "a", "prompt": "Summarize {{tpoic.response}}"},
+        ])
+        assert any("Unknown template reference" in w for w in warnings)
+        assert any("tpoic" in w for w in warnings)
+
+    def test_known_template_ref_no_warning(self, ffai):
+        graph, warnings = ffai.workflow.validate_graph([
+            {"prompt_name": "topic", "prompt": "Suggest a topic"},
+            {"prompt_name": "outline", "prompt": "Outline about {{topic.response}}"},
+        ])
+        assert warnings == []
+        assert graph.max_level == 1
+        template_edges = [e for e in graph.edges if e.source == "template"]
+        assert len(template_edges) == 1
+
+    def test_template_only_cycle_raises(self, ffai):
+        with pytest.raises(ValueError, match="Dependency cycle"):
+            ffai.workflow.validate_graph([
+                {"prompt_name": "a", "prompt": "A {{b.response}}"},
+                {"prompt_name": "b", "prompt": "B {{a.response}}"},
+            ])
+
 
 class TestStrictMode:
     def test_strict_raises_on_unknown_reference(self, ffai, mock_client):

@@ -18,6 +18,7 @@ from typing import Any
 from .condition_evaluator import ConditionEvaluator
 from .execution_state import ExecutionState
 from .prompt_node import PromptNode
+from .template_deps import extract_template_references
 
 
 @dataclass
@@ -27,7 +28,8 @@ class DependencyEdge:
     Attributes:
         from_seq: Sequence number of the dependency (upstream prompt).
         to_seq: Sequence number of the dependent (downstream prompt).
-        source: How the edge was derived -- 'history', 'condition', or 'abort_condition'.
+        source: How the edge was derived -- 'history', 'condition',
+            'abort_condition', or 'template'.
         condition_text: The condition expression (set when source='condition' or 'abort_condition').
 
     """
@@ -82,6 +84,12 @@ def build_execution_graph_with_edges(
 ) -> ExecutionGraph:
     """Build execution graph with full edge source metadata.
 
+    Edges are derived from four sources: explicit ``history`` lists, names
+    extracted from ``condition`` / ``abort_condition`` expressions, and
+    ``{{name.response}}`` template references in each prompt's text
+    (source='template'). Template edges are deduplicated against existing
+    pairs for the same node.
+
     Args:
         prompts: List of prompt dictionaries.
 
@@ -89,7 +97,8 @@ def build_execution_graph_with_edges(
         ExecutionGraph with nodes, edges, and max_level.
 
     Raises:
-        ValueError: If a dependency cycle is detected.
+        ValueError: If a dependency cycle is detected, including cycles
+            expressed through template references only.
 
     """
     nodes: dict[int, PromptNode] = {}
@@ -156,6 +165,29 @@ def build_execution_graph_with_edges(
                             condition_text=str(abort_condition),
                         )
                     )
+
+        template_text = str(prompt.get("prompt") or "")
+        existing_pairs = {
+            (edge.from_seq, edge.to_seq)
+            for edge in edges
+            if edge.to_seq == seq
+        }
+        for dep_name in extract_template_references(template_text):
+            if dep_name not in prompt_by_name:
+                continue
+            dep_seq = prompt_by_name[dep_name]
+            if dep_seq == seq:
+                continue
+            nodes[seq].dependencies.add(dep_seq)
+            if (dep_seq, seq) not in existing_pairs:
+                existing_pairs.add((dep_seq, seq))
+                edges.append(
+                    DependencyEdge(
+                        from_seq=dep_seq,
+                        to_seq=seq,
+                        source="template",
+                    )
+                )
 
     level_cache: dict[int, int] = {}
 

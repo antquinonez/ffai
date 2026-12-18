@@ -53,6 +53,7 @@ PUBLIC_MODULES = [
     "ffai.core.graph",
     "ffai.core.prompt_node",
     "ffai.core.prompt_utils",
+    "ffai.core.template_deps",
     "ffai.core.prompt_builder",
     "ffai.core.execution_state",
     "ffai.core.response_utils",

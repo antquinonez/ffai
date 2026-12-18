@@ -20,6 +20,7 @@ from .prompt_builder import PromptBuilder
 from .response_executor import ResponseExecutor
 from .response_options import ResponseOptions
 from .response_result import ResponseResult
+from .template_deps import extract_template_references
 
 logger = logging.getLogger(__name__)
 
@@ -217,6 +218,20 @@ class WorkflowEngine:
                 warnings.append(
                     f"Undeclared dependency: {to_name} conditions on {from_name} "
                     f"but does not list it in history. Edge: {edge.condition_text}"
+                )
+
+        graph_names = {
+            spec["prompt_name"] for spec in specs if spec.get("prompt_name")
+        }
+        for spec in specs:
+            name = spec.get("prompt_name")
+            for ref in extract_template_references(str(spec.get("prompt") or "")):
+                if ref == name or ref in graph_names:
+                    continue
+                warnings.append(
+                    f"Unknown template reference: prompt '{name}' references "
+                    f"'{{{{{ref}.response}}}}' which is not defined in the graph; "
+                    f"it will interpolate to an empty string"
                 )
 
         return graph, warnings

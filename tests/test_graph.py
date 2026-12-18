@@ -261,3 +261,73 @@ class TestIsAbortTrigger:
     def test_abort_trace_with_failed_status(self):
         result = {"abort_trace": "resolved condition", "status": "failed"}
         assert is_abort_trigger(result) is False
+
+
+class TestTemplateEdges:
+    def test_template_ref_creates_edge(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "topic", "prompt": "Suggest a topic"},
+            {"sequence": 1, "prompt_name": "outline", "prompt": "Outline about {{topic.response}}"},
+        ]
+        graph = build_execution_graph_with_edges(prompts)
+        template_edges = [e for e in graph.edges if e.source == "template"]
+        assert len(template_edges) == 1
+        assert template_edges[0].from_seq == 0
+        assert template_edges[0].to_seq == 1
+        assert graph.nodes[1].dependencies == {0}
+        assert graph.nodes[1].level == 1
+
+    def test_template_ref_deduped_with_history(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "a", "prompt": "first"},
+            {"sequence": 1, "prompt_name": "b", "prompt": "Based on {{a.response}}", "history": ["a"]},
+        ]
+        graph = build_execution_graph_with_edges(prompts)
+        assert len(graph.edges) == 1
+        assert graph.edges[0].source == "history"
+
+    def test_unknown_ref_creates_no_edge(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "a", "prompt": "What is {{missing.response}}?"},
+        ]
+        graph = build_execution_graph_with_edges(prompts)
+        assert graph.edges == []
+        assert graph.nodes[0].dependencies == set()
+
+    def test_self_reference_excluded(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "a", "prompt": "Refine {{a.response}}"},
+        ]
+        graph = build_execution_graph_with_edges(prompts)
+        assert graph.edges == []
+        assert graph.nodes[0].level == 0
+
+    def test_template_only_cycle_raises(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "a", "prompt": "A {{b.response}}"},
+            {"sequence": 1, "prompt_name": "b", "prompt": "B {{a.response}}"},
+        ]
+        with pytest.raises(ValueError, match="Dependency cycle"):
+            build_execution_graph_with_edges(prompts)
+
+    def test_diamond_via_templates(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "root", "prompt": "start"},
+            {"sequence": 1, "prompt_name": "left", "prompt": "left of {{root.response}}"},
+            {"sequence": 2, "prompt_name": "right", "prompt": "right of {{root.response}}"},
+            {"sequence": 3, "prompt_name": "merge", "prompt": "merge {{left.response}} and {{right.response}}"},
+        ]
+        graph = build_execution_graph_with_edges(prompts)
+        assert graph.nodes[0].level == 0
+        assert graph.nodes[1].level == 1
+        assert graph.nodes[2].level == 1
+        assert graph.nodes[3].level == 2
+        assert graph.max_level == 2
+
+    def test_field_path_ref_creates_edge(self):
+        prompts = [
+            {"sequence": 0, "prompt_name": "data", "prompt": "produce JSON"},
+            {"sequence": 1, "prompt_name": "use", "prompt": "Use {{data.response.items.0}}"},
+        ]
+        graph = build_execution_graph_with_edges(prompts)
+        assert graph.nodes[1].dependencies == {0}

@@ -34,9 +34,9 @@ evaluates to ``False``:
    )
    ffai = FFAI(client)
 
-   ffai.generate_response("List three languages", prompt_name="languages")
+   ffai.workflow.generate_response("List three languages", prompt_name="languages")
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Which is easiest?",
        prompt_name="recommendation",
        options=ResponseOptions(
@@ -58,7 +58,7 @@ When a condition evaluates to ``False``, the prompt is skipped:
 
 .. code-block:: python
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Which is easiest?",
        prompt_name="skipped_rec",
        options=ResponseOptions(
@@ -82,7 +82,7 @@ undesirable output:
 
 .. code-block:: python
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Analyze the text",
        prompt_name="analysis",
        options=ResponseOptions(
@@ -143,8 +143,8 @@ The condition DSL uses AST-based safe evaluation (no ``eval()``). It supports:
 Step 5: Conditions in DAG execution
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Conditions are most powerful in DAG pipelines. Prompts that depend on a skipped
-prompt are also skipped:
+Conditions are most powerful in DAG pipelines. The ``process`` prompt below
+runs only when ``check`` produced a non-empty response:
 
 .. code-block:: python
 
@@ -154,20 +154,22 @@ prompt are also skipped:
            "prompt_name": "process",
            "prompt": "Process: {{check.response}}",
            "condition": 'not is_empty({{check.response}})',
-           "history": ["check"],
        },
        {
            "prompt_name": "report",
            "prompt": "Report: {{process.response}}",
-           "history": ["process"],
        },
    ]
 
-   graph, _ = ffai.validate_graph(prompts)
-   graph_result = await ffai.execute_graph(prompts)
+   graph, _ = ffai.workflow.validate_graph(prompts)
+   graph_result = await ffai.workflow.execute_graph(prompts)
 
-If ``check`` returns an empty response, ``process`` is skipped, and ``report``
-is also skipped because its dependency was not fulfilled.
+If ``check`` returns an empty response, ``process`` is skipped. ``report``
+still executes — **skips do not cascade**. Only a *failed* dependency skips
+the prompts that reference it (with a ``Dependency failed`` trace);
+a skipped dependency simply interpolates as an empty string. Add a
+``condition`` (or ``abort_condition``) to ``report`` if it must not run after
+a skipped upstream step.
 
 Complete listing
 ----------------
@@ -187,10 +189,10 @@ Complete listing
    ffai = FFAI(client)
 
    # Generate initial data
-   ffai.generate_response("List three programming languages", prompt_name="languages")
+   ffai.workflow.generate_response("List three programming languages", prompt_name="languages")
 
    # Condition passes
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Which is easiest?",
        prompt_name="recommendation",
        options=ResponseOptions(
@@ -202,7 +204,7 @@ Complete listing
    print(f"Trace: {result.condition_trace}")
 
    # Condition fails (skipped)
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Which is hardest?",
        prompt_name="skipped",
        options=ResponseOptions(

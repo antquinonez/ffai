@@ -39,7 +39,7 @@ What each component does:
 - **RAG.from_config()** reads settings from ``config/main.yaml`` and creates
   the embedding model, vector store, and chunker automatically.
 - **FFAI** ties the LLM client to the RAG pipeline so you can call
-  ``ffai.query()`` directly.
+  ``ffai.rag.query()`` directly.
 
 For full control over each component, you can construct them manually:
 
@@ -82,8 +82,8 @@ can manage it later:
        "OpenAPI documentation generation."
    )
 
-   count1 = ffai.index(doc1, source="python_intro")
-   count2 = ffai.index(doc2, source="fastapi_intro")
+   count1 = ffai.rag.index(doc1, source="python_intro")
+   count2 = ffai.rag.index(doc2, source="fastapi_intro")
 
    print(f"Indexed {count1} chunks from python_intro")
    print(f"Indexed {count2} chunks from fastapi_intro")
@@ -106,7 +106,7 @@ similarity search with no generation cost:
 
 .. code-block:: python
 
-   hits = ffai.search("What is Python?", top_k=3)
+   hits = ffai.rag.search("What is Python?", top_k=3)
 
    for hit in hits:
        print(f"[{hit.score:.2f}] {hit.content[:80]}...")
@@ -130,7 +130,7 @@ chunks, formats them as context, and sends the question to the LLM:
 
 .. code-block:: python
 
-   result = ffai.query(
+   result = ffai.rag.query(
        "What programming paradigms does Python support?"
    )
 
@@ -164,14 +164,14 @@ skip re-indexing unchanged documents with a checksum:
 
 .. code-block:: python
 
-   total = ffai.count()
+   total = ffai.rag.count()
    print(f"Total chunks: {total}")
 
-   ffai.delete("python_intro")
-   print(f"After deletion: {ffai.count()} chunks")
+   ffai.rag.delete("python_intro")
+   print(f"After deletion: {ffai.rag.count()} chunks")
 
    # Skip re-indexing if the document hasn't changed
-   ffai.index(doc1, source="python_intro", checksum="abc123")
+   ffai.rag.index(doc1, source="python_intro", checksum="abc123")
 
 Output (deterministic):
 
@@ -188,7 +188,7 @@ include ``{context}`` and ``{question}`` placeholders:
 
 .. code-block:: python
 
-   result = ffai.query(
+   result = ffai.rag.query(
        "Compare Python and FastAPI",
        top_k=5,
        prompt_template=(
@@ -243,26 +243,26 @@ Here is the full script assembled from all steps:
        "It is based on standard Python type hints and provides automatic "
        "OpenAPI documentation generation."
    )
-   ffai.index(doc1, source="python_intro")
-   ffai.index(doc2, source="fastapi_intro")
+   ffai.rag.index(doc1, source="python_intro")
+   ffai.rag.index(doc2, source="fastapi_intro")
 
    # Step 3: Search
-   hits = ffai.search("What is Python?", top_k=3)
+   hits = ffai.rag.search("What is Python?", top_k=3)
    for hit in hits:
        print(f"[{hit.score:.2f}] {hit.content[:80]}...")
 
    # Step 4: Query
-   result = ffai.query("What programming paradigms does Python support?")
+   result = ffai.rag.query("What programming paradigms does Python support?")
    print(result.answer)
    print(result.sources)
 
    # Step 5: Manage
-   print(f"Total chunks: {ffai.count()}")
-   ffai.delete("python_intro")
-   print(f"After deletion: {ffai.count()} chunks")
+   print(f"Total chunks: {ffai.rag.count()}")
+   ffai.rag.delete("python_intro")
+   print(f"After deletion: {ffai.rag.count()} chunks")
 
    # Step 6: Custom prompt
-   result = ffai.query(
+   result = ffai.rag.query(
        "Compare Python and FastAPI",
        top_k=5,
        prompt_template=(

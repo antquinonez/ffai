@@ -21,7 +21,7 @@ Basic usage:
 
    ffai = FFAI(client)
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        prompt="What is 2+2?",
        prompt_name="math_question"
    )
@@ -38,12 +38,12 @@ Reference earlier responses by name using ``{{prompt_name.response}}`` interpola
 
 .. code-block:: python
 
-   ffai.generate_response(
+   ffai.workflow.generate_response(
        prompt="What is the capital of France?",
        prompt_name="geography"
    )
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        prompt="Write a poem about {{geography.response}}",
        prompt_name="poem"
    )
@@ -55,12 +55,12 @@ Multi-step with dependencies
 
    from ffai import ResponseOptions
 
-   ffai.generate_response(
+   ffai.workflow.generate_response(
        prompt="List three programming languages",
        prompt_name="languages"
    )
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Which of {{languages.response}} is best for beginners?",
        prompt_name="recommendation",
        options=ResponseOptions(dependencies=["languages"]),
@@ -78,7 +78,7 @@ Structured output
        label: str = Field(description="positive, negative, or neutral")
        confidence: float = Field(ge=0.0, le=1.0)
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "The food was amazing but service was slow.",
        options=ResponseOptions(response_model=Sentiment),
    )

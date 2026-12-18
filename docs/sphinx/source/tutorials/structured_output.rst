@@ -52,7 +52,7 @@ Pass your model to ``ResponseOptions`` via the ``response_model`` parameter:
 
    ffai = FFAI(client)
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "The food was amazing but service was slow.",
        options=ResponseOptions(response_model=Sentiment),
    )
@@ -108,7 +108,7 @@ Use nested Pydantic models for complex output structures:
        entities: list[Entity]
        summary: str
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Apple CEO Tim Cook announced new products in Cupertino.",
        options=ResponseOptions(response_model=Extraction),
    )
@@ -146,7 +146,7 @@ Use Python ``Enum`` types to constrain the LLM to a fixed set of values:
        headline: str
        confidence: float = Field(ge=0.0, le=1.0)
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "OpenAI releases GPT-5 with breakthrough reasoning capabilities",
        options=ResponseOptions(response_model=Classified),
    )
@@ -188,7 +188,7 @@ Complete listing
        label: str = Field(description="positive, negative, or neutral")
        confidence: float = Field(ge=0.0, le=1.0)
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "The food was amazing but service was slow.",
        options=ResponseOptions(response_model=Sentiment),
    )
@@ -203,7 +203,7 @@ Complete listing
        entities: list[Entity]
        summary: str
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Apple CEO Tim Cook announced new products in Cupertino.",
        options=ResponseOptions(response_model=Extraction),
    )
@@ -221,7 +221,7 @@ Complete listing
        category: Category
        confidence: float = Field(ge=0.0, le=1.0)
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "New AI model breaks benchmark records",
        options=ResponseOptions(response_model=Classified),
    )

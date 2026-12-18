@@ -38,7 +38,7 @@ When validation fails, re-execute with the critique as feedback:
 .. code-block:: python
 
    if not result.passed:
-       new_result = ffai.generate_response(
+       new_result = ffai.workflow.generate_response(
            f"Previous attempt was rejected: {result.critique}\n\n"
            f"Original prompt: Write a summary of the document",
            prompt_name="summary_retry",
@@ -56,7 +56,7 @@ re-execution function, it automatically retries until validation passes:
 .. code-block:: python
 
    def regenerate(prompt: str) -> str:
-       result = ffai.generate_response(prompt, prompt_name="regen")
+       result = ffai.workflow.generate_response(prompt, prompt_name="regen")
        return result.response
 
    result = validator.validate(

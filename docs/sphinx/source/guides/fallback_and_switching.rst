@@ -27,7 +27,7 @@ request:
 
 .. code-block:: python
 
-   result = ffai.generate_response("Hello", prompt_name="greeting")
+   result = ffai.workflow.generate_response("Hello", prompt_name="greeting")
    print(result.model)
    # "mistral/mistral-small-latest" (or whichever succeeded)
 
@@ -40,7 +40,7 @@ Override the model for a single call using ``ResponseOptions``:
 
    from ffai import ResponseOptions
 
-   result = ffai.generate_response(
+   result = ffai.workflow.generate_response(
        "Translate to French: Hello",
        prompt_name="translate",
        options=ResponseOptions(model="mistral/mistral-large-latest"),

@@ -50,5 +50,5 @@ Design documents live in `designs/` (untracked). They follow a layered approach:
 
 - New features require new tests
 - All tests must pass with zero regressions before any change is considered complete
-- The test suite should remain at or above its current count (999+ unit tests, 30+ integration tests)
+- The test suite should remain at or above its current count (2,048+ unit tests, 320 integration tests)
 - Integration tests are YAML-driven: edit `tests/integration/test_config.yaml` to enable/disable clients

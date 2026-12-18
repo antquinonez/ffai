@@ -37,6 +37,7 @@ from .response_context import ResponseContext
 from .response_result import ResponseResult
 from .response_utils import clean_response, extract_json
 from .structured_output import StructuredOutputHandler, StructuredResult
+from .template_deps import extract_template_references
 
 __all__ = [
     "AsyncFFAIClientBase",
@@ -70,6 +71,7 @@ __all__ = [
     "evaluate_condition_with_trace",
     "extract_json",
     "extract_json_field",
+    "extract_template_references",
     "get_ready_prompts",
     "interpolate_prompt",
     "is_abort_trigger",

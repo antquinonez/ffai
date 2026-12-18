@@ -179,3 +179,33 @@ workflow:
         assert errors == []
         assert len(warnings) > 0
         assert any("totally_unknown_client" in w for w in warnings)
+
+    def test_template_refs_derive_edges_without_history(self):
+        client = FakeAsyncClient()
+        ffai = FFAI(client)
+
+        errors, warnings = ffai.workflow.validate_workflow("""
+workflow:
+  name: template_only
+  prompts:
+    - name: s1
+      prompt: "Hello"
+    - name: s2
+      prompt: "World {{s1.response}}"
+""")
+        assert errors == []
+        assert warnings == []
+
+    def test_unknown_template_ref_warns_in_workflow(self):
+        client = FakeAsyncClient()
+        ffai = FFAI(client)
+
+        errors, warnings = ffai.workflow.validate_workflow("""
+workflow:
+  name: typo
+  prompts:
+    - name: s1
+      prompt: "Hello {{nope.response}}"
+""")
+        assert errors == []
+        assert any("Unknown template reference" in w for w in warnings)

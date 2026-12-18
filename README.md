@@ -58,7 +58,7 @@ Runnable Jupyter notebooks live in [`examples/`](#examples) — see the table ne
 
 ## Features
 
-- **Declarative context assembly** — reference earlier responses by name using `{{prompt_name.response}}` interpolation
+- **Declarative context assembly** — reference earlier responses by name using `{{prompt_name.response}}` interpolation; in DAG execution the reference itself creates the dependency edge
 - **Memory vector recall** — semantic search over completed Q+A pairs; embed each turn eagerly, retrieve by meaning, persist across restarts. [Tutorial](https://ffai.readthedocs.io/en/latest/tutorials/memory_recall.html) · [Guide](https://ffai.readthedocs.io/en/latest/guides/memory.html)
 - **RAG (Retrieval-Augmented Generation)** — chunking, embeddings, vector search, BM25 hybrid, reranking, query expansion, hierarchical indexing, deduplication, contextual embeddings, and `RAG.query()` for one-shot retrieval-augmented answers
 - **DAG execution** — dependency graph with topological-parallel prompt execution and condition-based branching, with graph validation via `validate_graph()`
@@ -458,10 +458,8 @@ Define prompt graphs with dependencies and conditions, then execute them in para
 ```python
 prompts = [
     {"prompt_name": "topic", "prompt": "Suggest a topic"},
-    {"prompt_name": "outline", "prompt": "Create an outline about {{topic.response}}",
-     "history": ["topic"]},
-    {"prompt_name": "article", "prompt": "Write an article based on:\n{{outline.response}}",
-     "history": ["outline"]},
+    {"prompt_name": "outline", "prompt": "Create an outline about {{topic.response}}"},
+    {"prompt_name": "article", "prompt": "Write an article based on:\n{{outline.response}}"},
 ]
 
 graph, warnings = ffai.workflow.validate_graph(prompts)  # validate without executing
@@ -471,6 +469,8 @@ if warnings:
     for w in warnings:
         print(f"Warning: {w}")
 ```
+
+Template references are dependencies: `{{outline.response}}` orders the step after `outline` automatically — `history` lists are still supported for conversation-context injection and remain the way to include a prior step's full Q&A block.
 
 For async DAG execution with an `AsyncFFLiteLLMClient`, see [Async API](#async-api).
 
@@ -544,6 +544,7 @@ ffai/
     workflow_engine.py             # WorkflowEngine — ffai.workflow namespace (generate, DAG, graph)
     prompt_builder.py              # {{name.response}} interpolation engine
     prompt_utils.py                # Regex-based prompt substitution
+    template_deps.py               # Template-reference extraction ({{name.response}} dependency names)
     graph.py                       # Dependency graph construction and condition eval
     graph_execution_helpers.py     # Prompt resolution and abort checking for DAG
     prompt_node.py                 # PromptNode dataclass for execution dependency graph

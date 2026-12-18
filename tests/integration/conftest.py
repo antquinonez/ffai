@@ -157,3 +157,23 @@ def qdrant_cloud_config():
             "Set these to run Qdrant cloud mode tests."
         )
     return {"url": url, "api_key": api_key}
+
+
+@pytest.fixture(scope="session")
+def openai_credits():
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        pytest.skip("OPENAI_API_KEY not set")
+
+    try:
+        client = FFLiteLLMClient(
+            model_string="openai/gpt-4o-mini",
+            api_key=api_key,
+            max_tokens=1,
+        )
+        client.generate_response(prompt="hi")
+    except Exception as e:
+        pytest.skip(
+            "OPENAI_API_KEY unusable, skipping OpenAI-dependent tests "
+            f"(environment/billing issue, not a code failure): {type(e).__name__}: {str(e)[:120]}"
+        )

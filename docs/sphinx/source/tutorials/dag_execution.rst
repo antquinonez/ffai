@@ -39,8 +39,9 @@ Step 2: Define a prompt graph
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Define prompts as a list of dicts. Each prompt has a ``prompt_name`` and a
-``prompt``. Use the ``history`` key to declare dependencies — FFAI will ensure
-that dependent prompts run after their prerequisites:
+``prompt``. **Template references are dependencies**: a prompt that
+interpolates ``{{topic.response}}`` is automatically ordered after
+``topic`` — no separate declaration needed:
 
 .. code-block:: python
 
@@ -52,18 +53,26 @@ that dependent prompts run after their prerequisites:
        {
            "prompt_name": "outline",
            "prompt": "Create a detailed outline for a blog post about {{topic.response}}",
-           "history": ["topic"],
        },
        {
            "prompt_name": "article",
            "prompt": "Write a 3-paragraph blog post based on this outline:\n{{outline.response}}",
-           "history": ["outline"],
        },
    ]
 
-The ``{{topic.response}}`` and ``{{outline.response}}`` placeholders are
-resolved at execution time — each prompt receives the output of the prompts it
-depends on.
+FFAI scans each prompt for ``{{name.response}}`` references and builds the
+dependency graph from them. The ``{{topic.response}}`` and
+``{{outline.response}}`` placeholders are resolved at execution time — each
+prompt receives the output of the prompts it references, and a referenced
+prompt that fails causes downstream prompts to be skipped (with a
+``Dependency failed`` trace) rather than run with empty input.
+
+The optional ``history`` key does something different: it injects the
+referenced prompt's **full Q&A pair** into the conversation context as a
+``<conversation_history>`` block, in addition to inline interpolation.
+Use ``history`` when you want the model to see the earlier prompt and
+response as prior conversation; use template references when you just
+need the earlier response's text in your prompt.
 
 Step 3: Validate the graph
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -73,7 +82,7 @@ and other issues:
 
 .. code-block:: python
 
-   graph, warnings = ffai.validate_graph(prompts)
+   graph, warnings = ffai.workflow.validate_graph(prompts)
 
    print(f"Graph has {len(graph.nodes)} nodes, {len(graph.edges)} edges")
    print(f"Max level: {graph.max_level}")
@@ -92,6 +101,17 @@ Output (deterministic):
 The ``max_level`` indicates the depth of the dependency chain (0 = root, 1 =
 depends on root, etc.). Prompts at the same level run in parallel.
 
+Validation also catches typos in template references. A prompt containing
+``{{tpoic.response}}`` (misspelled) produces the warning::
+
+   Unknown template reference: prompt 'outline' references
+   '{{tpoic.response}}' which is not defined in the graph; it will
+   interpolate to an empty string
+
+And a cycle expressed purely through template references — prompt ``a``
+referencing ``{{b.response}}`` while ``b`` references ``{{a.response}}`` —
+raises ``ValueError`` at validation time.
+
 Step 4: Execute the graph
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -100,7 +120,7 @@ and runs prompts level by level:
 
 .. code-block:: python
 
-   graph_result = await ffai.execute_graph(prompts, max_concurrency=10)
+   graph_result = await ffai.workflow.execute_graph(prompts, max_concurrency=10)
 
    for name, r in graph_result.results.items():
        print(f"{name}: {r.status} ({r.duration_ms:.0f}ms)")
@@ -125,8 +145,8 @@ Step 5: Add parallel branches
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 When prompts at the same level have no dependencies on each other, they run in
-parallel. Here, ``angles`` and ``audience`` both depend on ``topic`` but not on
-each other:
+parallel. Here, ``angles`` and ``audience`` both reference ``{{topic.response}}``
+but not each other:
 
 .. code-block:: python
 
@@ -138,12 +158,10 @@ each other:
        {
            "prompt_name": "angles",
            "prompt": "List 3 unique angles on {{topic.response}}",
-           "history": ["topic"],
        },
        {
            "prompt_name": "audience",
            "prompt": "Describe the target audience for {{topic.response}}",
-           "history": ["topic"],
        },
        {
            "prompt_name": "article",
@@ -152,11 +170,10 @@ each other:
                "Angles: {{angles.response}}\n"
                "Audience: {{audience.response}}"
            ),
-           "history": ["angles", "audience"],
        },
    ]
 
-   graph, _ = ffai.validate_graph(prompts)
+   graph, _ = ffai.workflow.validate_graph(prompts)
    print(f"Nodes: {len(graph.nodes)}, Edges: {len(graph.edges)}, Levels: {graph.max_level}")
 
 Output (deterministic):
@@ -193,24 +210,22 @@ Complete listing
        {
            "prompt_name": "outline",
            "prompt": "Create a detailed outline for a blog post about {{topic.response}}",
-           "history": ["topic"],
        },
        {
            "prompt_name": "article",
            "prompt": "Write a 3-paragraph blog post based on this outline:\n{{outline.response}}",
-           "history": ["outline"],
        },
    ]
 
    # Validate
-   graph, warnings = ffai.validate_graph(prompts)
+   graph, warnings = ffai.workflow.validate_graph(prompts)
    print(f"Graph: {len(graph.nodes)} nodes, {len(graph.edges)} edges")
    if warnings:
        for w in warnings:
            print(f"Warning: {w}")
 
    # Execute
-   graph_result = await ffai.execute_graph(prompts, max_concurrency=10)
+   graph_result = await ffai.workflow.execute_graph(prompts, max_concurrency=10)
    for name, r in graph_result.results.items():
        print(f"{name}: {r.status} ({r.duration_ms:.0f}ms)")
 

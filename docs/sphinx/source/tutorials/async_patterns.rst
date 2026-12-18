@@ -56,17 +56,17 @@ FFAI provides async counterparts for all RAG methods. Use ``await`` with
    ffai = FFAI(client, rag=rag)
 
    # Async index
-   count = await ffai.aindex("Python is a high-level language.", source="doc1")
+   count = await ffai.rag.aindex("Python is a high-level language.", source="doc1")
    print(f"Indexed {count} chunks")
    # Indexed 1 chunks
 
    # Async search
-   hits = await ffai.asearch("What is Python?", top_k=5)
+   hits = await ffai.rag.asearch("What is Python?", top_k=5)
    print(f"Found {len(hits)} hits")
    # Found 1 hits
 
    # Async query
-   result = await ffai.aquery("What is Python?")
+   result = await ffai.rag.aquery("What is Python?")
    print(result.answer)
    print(result.sources)
 
@@ -84,13 +84,11 @@ Step 3: Async DAG execution
 
    prompts = [
        {"prompt_name": "topic", "prompt": "Suggest a topic"},
-       {"prompt_name": "outline", "prompt": "Create an outline about {{topic.response}}",
-        "history": ["topic"]},
-       {"prompt_name": "article", "prompt": "Write an article based on:\n{{outline.response}}",
-        "history": ["outline"]},
+       {"prompt_name": "outline", "prompt": "Create an outline about {{topic.response}}"},
+       {"prompt_name": "article", "prompt": "Write an article based on:\n{{outline.response}}"},
    ]
 
-   graph_result = await ffai.execute_graph(prompts, max_concurrency=10)
+   graph_result = await ffai.workflow.execute_graph(prompts, max_concurrency=10)
 
    for name, r in graph_result.results.items():
        print(f"{name}: {r.status} ({r.duration_ms:.0f}ms)")
@@ -115,16 +113,13 @@ they execute concurrently:
 
    prompts = [
        {"prompt_name": "topic", "prompt": "Suggest a technology topic"},
-       {"prompt_name": "angles", "prompt": "List 3 angles on {{topic.response}}",
-        "history": ["topic"]},
-       {"prompt_name": "audience", "prompt": "Describe the audience for {{topic.response}}",
-        "history": ["topic"]},
+       {"prompt_name": "angles", "prompt": "List 3 angles on {{topic.response}}"},
+       {"prompt_name": "audience", "prompt": "Describe the audience for {{topic.response}}"},
        {"prompt_name": "article", "prompt":
-           "Write about {{topic.response}}\nAngles: {{angles.response}}\nAudience: {{audience.response}}",
-        "history": ["angles", "audience"]},
+           "Write about {{topic.response}}\nAngles: {{angles.response}}\nAudience: {{audience.response}}"},
    ]
 
-   graph_result = await ffai.execute_graph(prompts, max_concurrency=10)
+   graph_result = await ffai.workflow.execute_graph(prompts, max_concurrency=10)
 
    print(f"Success: {graph_result.success_count}")
    print(f"Failed: {graph_result.failed_count}")
@@ -156,20 +151,18 @@ Complete listing
    rag = RAG(embed=embed, store=store, chunk_size=500, chunk_overlap=100)
    ffai = FFAI(client, rag=rag)
 
-   count = await ffai.aindex("Python is a versatile language.", source="doc1")
-   hits = await ffai.asearch("What is Python?", top_k=5)
-   result = await ffai.aquery("What is Python?")
+   count = await ffai.rag.aindex("Python is a versatile language.", source="doc1")
+   hits = await ffai.rag.asearch("What is Python?", top_k=5)
+   result = await ffai.rag.aquery("What is Python?")
    print(result.answer)
 
    # Async DAG
    prompts = [
        {"prompt_name": "topic", "prompt": "Suggest a topic"},
-       {"prompt_name": "outline", "prompt": "Outline about {{topic.response}}",
-        "history": ["topic"]},
-       {"prompt_name": "article", "prompt": "Article from:\n{{outline.response}}",
-        "history": ["outline"]},
+       {"prompt_name": "outline", "prompt": "Outline about {{topic.response}}"},
+       {"prompt_name": "article", "prompt": "Article from:\n{{outline.response}}"},
    ]
-   graph_result = await ffai.execute_graph(prompts, max_concurrency=10)
+   graph_result = await ffai.workflow.execute_graph(prompts, max_concurrency=10)
    for name, r in graph_result.results.items():
        print(f"{name}: {r.status}")
 

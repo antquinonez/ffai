@@ -125,7 +125,7 @@ class TestWorkflowPerStepClient:
     """Steps route to different providers: Mistral default, OpenAI override."""
 
     @pytest.fixture(autouse=True)
-    def setup(self):
+    def setup(self, openai_credits):
         _get_key(MISTRAL_KEY_ENV)
         _get_key(OPENAI_KEY_ENV)
         self.ffai = FFAI(_make_async_mistral())
